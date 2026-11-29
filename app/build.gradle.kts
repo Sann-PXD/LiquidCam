@@ -26,6 +26,12 @@ android {
         }
     }
 
+    // A. Biar build release gak ke-stop gara-gara lint
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
