@@ -84,7 +84,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /** Otak kamera: CameraX + semua state UI. */
-@androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
+@kotlin.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
 class Cam(private val ctx: Context, private val owner: LifecycleOwner, private val scope: CoroutineScope) {
     // ===== Pengaturan (tersimpan di DataStore) =====
     val flash = S("flash", 0); val grid = S("grid", 0); val timer = S("timer", 0)
@@ -109,6 +109,8 @@ class Cam(private val ctx: Context, private val owner: LifecycleOwner, private v
     val showSharp = mutableStateOf(false); val roll = mutableFloatStateOf(0f)
     val photoSizes = mutableStateOf(listOf<Size>()); val vidQs = mutableStateOf(listOf<Quality>())
     val ok60 = mutableStateOf(false)
+    val err = mutableStateOf("") // pesan error singkat, ditampilkan di layar
+    val ver: String = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
     var boxRatio = 9f / 16f
     var onTap: (() -> Unit)? = null
 
@@ -198,7 +200,11 @@ class Cam(private val ctx: Context, private val owner: LifecycleOwner, private v
                 uses += an
             }
         }
-        val cam = try { p.bindToLifecycle(owner, sel, *uses.toTypedArray()) } catch (e: Exception) { return }
+        val cam = try { p.bindToLifecycle(owner, sel, *uses.toTypedArray()) } catch (e: Exception) {
+            err.value = "Kamera gagal dibuka: ${e.message}"
+            return
+        }
+        err.value = ""
         camera = cam
         probe(cam)
         // Night: exposure boost
@@ -313,7 +319,10 @@ class Cam(private val ctx: Context, private val owner: LifecycleOwner, private v
                     val bytes = ByteArray(buf.remaining()); buf.get(bytes); image.close()
                     scope.launch(Dispatchers.Default) { finish(bytes, rot) } // proses berat di background
                 }
-                override fun onError(exception: ImageCaptureException) { screenFlash.value = false; busy.value = false }
+                override fun onError(exception: ImageCaptureException) {
+                    screenFlash.value = false; busy.value = false
+                    err.value = "Gagal jepret: ${exception.message}"
+                }
             })
         }
     }
@@ -330,6 +339,7 @@ class Cam(private val ctx: Context, private val owner: LifecycleOwner, private v
             out.recycle()
             u?.let { showThumb(it) }
         } catch (e: Throwable) {
+            err.value = "Gagal menyimpan foto: ${e.javaClass.simpleName} ${e.message ?: ""}"
         } finally { busy.value = false }
     }
 
@@ -349,7 +359,7 @@ class Cam(private val ctx: Context, private val owner: LifecycleOwner, private v
                 is VideoRecordEvent.Status -> { recSec.intValue = (ev.recordingStats.recordedDurationNanos / 1_000_000_000L).toInt() }
                 is VideoRecordEvent.Finalize -> {
                     recording.value = false; recSec.intValue = 0; rec = null
-                    if (!ev.hasError()) showThumb(ev.outputResults.outputUri)
+                    if (ev.hasError()) { err.value = "Gagal merekam video (kode ${ev.error})" } else { showThumb(ev.outputResults.outputUri) }
                 }
                 else -> {}
             }
