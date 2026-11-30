@@ -228,6 +228,7 @@ fun SettingsPanel(c: Cam) {
     Tg("Watermark", c.mark.v == 1) { c.set(c.mark, 1 - c.mark.v) }
     Tg("Lokasi EXIF", c.geo.v == 1) { c.set(c.geo, 1 - c.geo.v) }
     Tg("Tap layar = jepret", c.tapCap.v == 1) { c.set(c.tapCap, 1 - c.tapCap.v) }
+    Lb("LiquidCam v${c.ver}")
 }
 
 @Composable
@@ -346,6 +347,10 @@ fun CamScreen(c: Cam) {
             }
         }
 
+        // ===== Pesan error (ketuk untuk menutup) =====
+        if (c.err.value.isNotEmpty()) Text(c.err.value, color = W, fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.Center).padding(24.dp).glass(16.dp).clickable { c.err.value = "" }.padding(14.dp))
+
         // ===== Overlay: hitung mundur, proses 4K, screen flash =====
         if (c.cd.intValue > 0) Text("${c.cd.intValue}", Modifier.align(Alignment.Center), color = W.copy(.9f), fontSize = 110.sp, fontWeight = FontWeight.Light)
         if (c.busy.value && c.mode.v != 1) Box(Modifier.fillMaxSize().background(Color(0x99000000)).eat(), Alignment.Center) {
@@ -356,5 +361,16 @@ fun CamScreen(c: Cam) {
             }
         }
         if (c.screenFlash.value) Box(Modifier.fillMaxSize().background(W))
+    }
+}
+
+/** Laporan crash: tampil sekali setelah aplikasi sempat berhenti sendiri */
+@Composable
+fun CrashView(t: String, close: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(BG).statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+        Text("LiquidCam berhenti karena error. Screenshot layar ini dan kirim ke Claude.", color = W, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(t.take(3000), color = W.copy(.8f), fontSize = 10.sp, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()))
+        TxtBtn("LANJUT") { close() }
     }
 }
