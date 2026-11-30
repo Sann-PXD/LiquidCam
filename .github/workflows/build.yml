@@ -19,8 +19,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - name: Siapkan kunci tanda tangan
+        run: |
+          if [ -f app/liquidcam.jks.b64 ]; then
+            base64 -d app/liquidcam.jks.b64 > app/liquidcam.jks
+            echo "Kunci tetap dipakai"
+          else
+            echo "liquidcam.jks.b64 tidak ada, pakai kunci debug"
+          fi
       - name: Build release APK
         run: gradle assembleRelease --no-daemon
+      - name: Simpan APK sebagai artifact (cadangan)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidCam-APK
+          path: app/build/outputs/apk/release/*.apk
       - name: Rilis APK
         uses: softprops/action-gh-release@v2
         with:
