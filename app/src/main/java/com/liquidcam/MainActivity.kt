@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Color as AColor
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -24,19 +25,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Catat crash ke file; pada pembukaan berikutnya isinya ditampilkan di layar
+        val crashLog = File(filesDir, "crash.txt")
+        val oldCrash: String? = try { if (crashLog.exists()) crashLog.readText() else null } catch (e: Exception) { null }
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try { crashLog.writeText(Log.getStackTraceString(e)) } catch (x: Throwable) { }
+            prev?.uncaughtException(t, e)
+        }
+
         enableEdgeToEdge(SystemBarStyle.dark(AColor.TRANSPARENT), SystemBarStyle.dark(AColor.TRANSPARENT))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
+            var crash by remember { mutableStateOf(oldCrash) }
+            val report = crash
             var ok by remember { mutableStateOf(granted()) }
             val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok = granted() }
             LaunchedEffect(Unit) {
                 if (!ok) ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION))
             }
-            if (ok) {
+            if (report != null) {
+                CrashView(report) {
+                    try { crashLog.delete() } catch (e: Exception) { }
+                    crash = null
+                }
+            } else if (ok) {
                 val scope = rememberCoroutineScope()
                 val cam = remember { Cam(this@MainActivity, this@MainActivity, scope).also { it.start() } }
                 CamScreen(cam)
