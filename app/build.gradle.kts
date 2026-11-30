@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Nomor build dari GitHub Actions (naik tiap build) + kunci tanda tangan tetap
+val runNo = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val ks = file("liquidcam.jks")
+
 android {
     namespace = "com.liquidcam"
     compileSdk = 34
@@ -11,8 +15,20 @@ android {
         applicationId = "com.liquidcam"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = runNo
+        versionName = "1.0.$runNo"
+    }
+
+    // Kunci tetap: tiap build memakai tanda tangan yang sama, jadi APK baru bisa menimpa yang lama
+    signingConfigs {
+        if (ks.exists()) {
+            create("liquid") {
+                storeFile = ks
+                storePassword = "liquidcam"
+                keyAlias = "liquidcam"
+                keyPassword = "liquidcam"
+            }
+        }
     }
 
     buildTypes {
@@ -20,8 +36,8 @@ android {
             // R8 aktif: APK kecil + Compose jauh lebih ngebut dibanding debug
             isMinifyEnabled = true
             isShrinkResources = true
-            // Ditandatangani kunci debug supaya langsung bisa diinstall
-            signingConfig = signingConfigs.getByName("debug")
+            // Pakai kunci tetap kalau ada; kalau tidak, kunci debug
+            signingConfig = if (ks.exists()) signingConfigs.getByName("liquid") else signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
